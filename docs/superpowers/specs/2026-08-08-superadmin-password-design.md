@@ -147,7 +147,7 @@ Langkah verifikasi manual (dev mode `bun dev` / `npm run dev`):
 7. **Refresh**: login sebagai admin, refresh halaman → tetap login.
 8. **Audit:** cek Super Admin RBAC audit logs mencatat SUPER_ADMIN_CREATED/SUPER_ADMIN_UPDATED.
 
-## 6. Files Terkena Damфак
+## 6. Files Terkena Dampak
 
 | File | Perubahan |
 |---|---|
