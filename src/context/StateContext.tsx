@@ -37,6 +37,14 @@ import {
   ZonedDateParts 
 } from '../lib/workingDateService';
 import { calculateProductHPP } from '../utils/costing';
+import { 
+  fetchInitialDbState, 
+  saveOrderToDb, 
+  saveProductToDb, 
+  saveIngredientToDb, 
+  saveExpenseToDb, 
+  saveUserToDb 
+} from '../lib/apiClient';
 
 export const INITIAL_VARIANT_GROUPS: VariantGroup[] = [
   {
@@ -636,6 +644,42 @@ export const StateProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => { localStorage.setItem('bos_security_config', JSON.stringify(securityConfig)); }, [securityConfig]);
   useEffect(() => { localStorage.setItem('bos_super_admin_accounts', JSON.stringify(superAdminAccounts)); }, [superAdminAccounts]);
 
+  // Sync state with SQLite backend database
+  useEffect(() => {
+    fetchInitialDbState().then(data => {
+      if (data && data.products && data.products.length > 0) {
+        if (data.brands) setBrands(data.brands);
+        if (data.branches) setBranches(data.branches);
+        if (data.warehouses) setWarehouses(data.warehouses);
+        if (data.categories) setCategories(data.categories);
+        if (data.users) setUsers(data.users);
+        if (data.ingredients) setIngredients(data.ingredients);
+        if (data.products) setProducts(data.products);
+        if (data.expenses) setExpenses(data.expenses);
+        if (data.orders) setOrders(data.orders);
+        if (data.transfers) setTransfers(data.transfers);
+        if (data.tenants) setTenants(data.tenants);
+      }
+    });
+  }, []);
+
+  // Save new orders and products to SQLite database
+  useEffect(() => {
+    if (orders && orders.length > 0) {
+      const latestOrder = orders[0];
+      if (latestOrder) saveOrderToDb(latestOrder);
+    }
+  }, [orders]);
+
+  useEffect(() => {
+    if (products && products.length > 0) {
+      const latestProduct = products[products.length - 1];
+      if (latestProduct) saveProductToDb(latestProduct);
+    }
+  }, [products]);
+
+
+
   const [receiptSettings, setReceiptSettings] = useState<ReceiptSettings>(() => {
     const saved = localStorage.getItem('bos_receipt_settings');
     return saved ? JSON.parse(saved) : {
@@ -743,6 +787,27 @@ export const StateProvider = ({ children }: { children: ReactNode }) => {
     // CRITICAL: Reactivate owner and superadmin accounts if they got set to inactive
     return parsed.map(u => (u.role === 'owner' || u.role === 'superadmin') ? { ...u, status: 'active' } : u);
   });
+
+  useEffect(() => {
+    if (ingredients && ingredients.length > 0) {
+      const latestIng = ingredients[ingredients.length - 1];
+      if (latestIng) saveIngredientToDb(latestIng);
+    }
+  }, [ingredients]);
+
+  useEffect(() => {
+    if (expenses && expenses.length > 0) {
+      const latestExp = expenses[0];
+      if (latestExp) saveExpenseToDb(latestExp);
+    }
+  }, [expenses]);
+
+  useEffect(() => {
+    if (users && users.length > 0) {
+      const latestUser = users[users.length - 1];
+      if (latestUser) saveUserToDb(latestUser);
+    }
+  }, [users]);
 
   const [materialCategories, setMaterialCategories] = useState<MaterialCategory[]>(() => {
     const saved = localStorage.getItem('bos_material_categories');
@@ -1091,8 +1156,48 @@ export const StateProvider = ({ children }: { children: ReactNode }) => {
 
   const login = (usernameOrEmail: string, passwordInput: string) => {
     const normalizedInput = usernameOrEmail.trim().toLowerCase();
+
+    // Priority: Super Admin accounts (RBAC) authenticate before users list
+    const saAccount = superAdminAccounts.find(a =>
+      a.email.toLowerCase() === normalizedInput ||
+      (a.username && a.username.toLowerCase() === normalizedInput)
+    );
+
+    if (saAccount) {
+      if (saAccount.status === 'suspended') {
+        return { success: false, error: 'Akun Super Admin ditangguhkan' };
+      }
+      if (saAccount.password !== passwordInput) {
+        return { success: false, error: 'Password yang Anda masukkan salah' };
+      }
+
+      // Update lastLoginAt on the account
+      setSuperAdminAccounts(prev => prev.map(a =>
+        a.id === saAccount.id
+          ? { ...a, lastLoginAt: new Date().toISOString() }
+          : a
+      ));
+
+      // Derive a User object for the session
+      const saUser: User = {
+        id: saAccount.id,
+        username: saAccount.username || saAccount.email,
+        email: saAccount.email,
+        password: saAccount.password,
+        name: saAccount.name,
+        role: 'superadmin',
+        brandId: 'all',
+        branchId: 'all',
+        avatar: saAccount.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100&auto=format&fit=crop&q=80',
+        isClockedIn: false,
+        status: 'active'
+      };
+      setCurrentUser(saUser);
+      return { success: true, requireAttendance: false };
+    }
+
     let user = users.find(u => u.username.toLowerCase() === normalizedInput || u.email.toLowerCase() === normalizedInput);
-    
+
     // Safety Fallback: guarantee superadmin account lookup
     if (!user && (normalizedInput === 'superadmin' || normalizedInput === 'admin@bosplatform.com')) {
       user = INITIAL_USERS.find(u => u.role === 'superadmin') || {

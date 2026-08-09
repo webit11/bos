@@ -41,12 +41,13 @@ const PERMISSION_METADATA: Record<SuperAdminPermission, { label: string; desc: s
 };
 
 export const SuperAdminRBACCenter: React.FC = () => {
-  const { 
-    currentUser, 
-    superAdminAccounts, 
-    addSuperAdminAccount, 
-    updateSuperAdminAccount, 
-    deleteSuperAdminAccount 
+  const {
+    currentUser,
+    users,
+    superAdminAccounts,
+    addSuperAdminAccount,
+    updateSuperAdminAccount,
+    deleteSuperAdminAccount
   } = useStateContext();
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -58,12 +59,15 @@ export const SuperAdminRBACCenter: React.FC = () => {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    username: '',
     phone: '',
     roleTitle: '',
     status: 'active' as 'active' | 'suspended',
     isPrimarySuperAdmin: false,
+    password: '',
+    confirmPassword: '',
     permissions: [
-      'customer_support', 
+      'customer_support',
       'subscription_management'
     ] as SuperAdminPermission[]
   });
@@ -80,10 +84,13 @@ export const SuperAdminRBACCenter: React.FC = () => {
     setFormData({
       name: '',
       email: '',
+      username: '',
       phone: '',
       roleTitle: 'Platform Support Administrator',
       status: 'active',
       isPrimarySuperAdmin: false,
+      password: '',
+      confirmPassword: '',
       permissions: ['customer_support', 'subscription_management']
     });
     setModalOpen(true);
@@ -94,10 +101,13 @@ export const SuperAdminRBACCenter: React.FC = () => {
     setFormData({
       name: acc.name,
       email: acc.email,
+      username: acc.username || '',
       phone: acc.phone || '',
       roleTitle: acc.roleTitle,
       status: acc.status,
       isPrimarySuperAdmin: acc.isPrimarySuperAdmin,
+      password: '',
+      confirmPassword: '',
       permissions: acc.permissions || []
     });
     setModalOpen(true);
@@ -124,22 +134,61 @@ export const SuperAdminRBACCenter: React.FC = () => {
       return;
     }
 
+    const emailLower = formData.email.trim().toLowerCase();
+    const duplicateEmail =
+      superAdminAccounts.some(a => a.email.toLowerCase() === emailLower && a.id !== editingAccount?.id) ||
+      users.some(u => (u.email || '').toLowerCase() === emailLower);
+
+    if (duplicateEmail) {
+      showToast('Email sudah terdaftar di sistem (admin lain atau user tenant)');
+      return;
+    }
+
+    if (!editingAccount && formData.password.length < 8) {
+      showToast('Kata sandi minimal 8 karakter');
+      return;
+    }
+    if (editingAccount && formData.password && formData.password.length < 8) {
+      showToast('Kata sandi baru minimal 8 karakter');
+      return;
+    }
+    if (formData.password !== formData.confirmPassword) {
+      showToast('Konfirmasi kata sandi tidak cocok');
+      return;
+    }
+
+    if (formData.username.trim()) {
+      const usernameLower = formData.username.trim().toLowerCase();
+      if (
+        superAdminAccounts.some(a => (a.username || '').toLowerCase() === usernameLower && a.id !== editingAccount?.id) ||
+        users.some(u => (u.username || '').toLowerCase() === usernameLower)
+      ) {
+        showToast('Username sudah digunakan');
+        return;
+      }
+    }
+
     if (editingAccount) {
-      updateSuperAdminAccount(editingAccount.id, {
+      const updates: Partial<SuperAdminAccount> = {
         name: formData.name,
         email: formData.email,
+        username: formData.username.trim() || undefined,
         phone: formData.phone,
         roleTitle: formData.roleTitle,
         status: formData.status,
         isPrimarySuperAdmin: formData.isPrimarySuperAdmin,
         permissions: formData.permissions
-      });
+      };
+      if (formData.password) updates.password = formData.password;
+      updateSuperAdminAccount(editingAccount.id, updates);
       showToast(`Berhasil memperbarui hak akses untuk ${formData.name}!`);
     } else {
       addSuperAdminAccount({
         name: formData.name,
         email: formData.email,
+        username: formData.username.trim() || undefined,
         phone: formData.phone,
+        password: formData.password,
         roleTitle: formData.roleTitle,
         status: formData.status,
         isPrimarySuperAdmin: formData.isPrimarySuperAdmin,
@@ -460,6 +509,50 @@ export const SuperAdminRBACCenter: React.FC = () => {
                     className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:ring-2 focus:ring-black focus:outline-none"
                   />
                 </div>
+              </div>
+
+              {/* Username & Password */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">Username / Login ID <span className="text-neutral-400 font-normal">(opsional)</span></label>
+                  <input
+                    type="text"
+                    placeholder="misal: budi.support"
+                    value={formData.username}
+                    onChange={e => setFormData({ ...formData, username: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:ring-2 focus:ring-black focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    {editingAccount ? 'Kata Sandi (opsional saat edit)' : 'Kata Sandi *'}
+                  </label>
+                  <input
+                    type="password"
+                    required={!editingAccount}
+                    placeholder={editingAccount ? 'Kosongkan jika tidak ingin mengubah' : 'Minimal 8 karakter'}
+                    value={formData.password}
+                    onChange={e => setFormData({ ...formData, password: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:ring-2 focus:ring-black focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-neutral-700 mb-1">
+                    {editingAccount ? 'Konfirmasi Kata Sandi Baru' : 'Konfirmasi Kata Sandi *'}
+                  </label>
+                  <input
+                    type="password"
+                    required={!editingAccount}
+                    placeholder="Ulangi kata sandi"
+                    value={formData.confirmPassword}
+                    onChange={e => setFormData({ ...formData, confirmPassword: e.target.value })}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:ring-2 focus:ring-black focus:outline-none"
+                  />
+                </div>
+                <div className="hidden sm:block" aria-hidden="true"></div>
               </div>
 
               {/* Status & Primary Flag */}

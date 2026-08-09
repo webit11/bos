@@ -111,17 +111,23 @@ export default function TenantUserManagementCenter() {
   // TENANT - USER MAPPING & DATA ENRICHMENT
   // ---------------------------------------------------------------------------
   
+  const safeLower = (val: any): string => (typeof val === 'string' ? val.toLowerCase().trim() : '');
+
   // Resolve user location name
   const getUserLocationName = (user: User) => {
+    if (!user) return 'Pusat Operasional';
     if (user.role === 'superadmin') return 'Global Control Plane HQ';
     if (user.role === 'owner' || user.branchId === 'all') return 'Semua Cabang & Outlet';
-    
+
+    const safeWarehouses = Array.isArray(warehouses) ? warehouses : [];
+    const safeBranches = Array.isArray(branches) ? branches : [];
+
     if (user.role === 'warehouse' || user.warehouseId) {
-      const wh = warehouses.find(w => w.id === user.warehouseId || w.id === user.branchId);
+      const wh = safeWarehouses.find(w => w && (w.id === user.warehouseId || w.id === user.branchId));
       if (wh) return `Gudang: ${wh.name}`;
     }
 
-    const br = branches.find(b => b.id === user.branchId);
+    const br = safeBranches.find(b => b && b.id === user.branchId);
     if (br) return `Cabang: ${br.name}`;
 
     return 'Pusat Operasional';
@@ -131,10 +137,15 @@ export default function TenantUserManagementCenter() {
   const tenantUserMap = useMemo(() => {
     const map: Record<string, User[]> = {};
     const superAdminUsers: User[] = [];
+    const safeTenants = Array.isArray(tenants) ? tenants : [];
+    const safeUsers = Array.isArray(users) ? users : [];
 
-    tenants.forEach(t => { map[t.id] = []; });
+    safeTenants.forEach(t => {
+      if (t && t.id) map[t.id] = [];
+    });
 
-    users.forEach(u => {
+    safeUsers.forEach(u => {
+      if (!u) return;
       if (u.role === 'superadmin' || u.id === 'user-superadmin') {
         superAdminUsers.push(u);
         return;
@@ -145,13 +156,15 @@ export default function TenantUserManagementCenter() {
       if ((u as any).tenantId && map[(u as any).tenantId]) {
         matchedTenantId = (u as any).tenantId;
       } else {
-        const emailLower = u.email.toLowerCase();
-        for (const tenant of tenants) {
-          if (tenant.ownerEmail.toLowerCase() === emailLower) {
+        const emailLower = safeLower(u.email);
+        for (const tenant of safeTenants) {
+          if (!tenant) continue;
+          const ownerEmailLower = safeLower(tenant.ownerEmail);
+          if (ownerEmailLower && ownerEmailLower === emailLower) {
             matchedTenantId = tenant.id;
             break;
           }
-          const domain = tenant.ownerEmail.split('@')[1];
+          const domain = ownerEmailLower.split('@')[1];
           if (domain && emailLower.includes(domain) && domain !== 'gmail.com' && domain !== 'yahoo.com') {
             matchedTenantId = tenant.id;
             break;
@@ -160,42 +173,45 @@ export default function TenantUserManagementCenter() {
       }
 
       if (!matchedTenantId && u.brandId === 'brand-1') {
-        matchedTenantId = 'comp-1';
+        matchedTenantId = safeTenants.find(t => t.id === 'comp-1')?.id || safeTenants[0]?.id;
       }
 
       if (!matchedTenantId) {
-        matchedTenantId = 'comp-1';
+        matchedTenantId = safeTenants[0]?.id || 'comp-1';
       }
 
-      if (map[matchedTenantId]) {
-        map[matchedTenantId].push(u);
-      } else {
-        map['comp-1'].push(u);
+      if (!map[matchedTenantId]) {
+        map[matchedTenantId] = [];
       }
+      map[matchedTenantId].push(u);
     });
 
     // Ensure tenants without users in state get virtual accounts
-    tenants.forEach(t => {
-      if (map[t.id].length === 0) {
+    safeTenants.forEach(t => {
+      if (!t || !t.id) return;
+      if (!map[t.id] || map[t.id].length === 0) {
+        const tName = t.name || 'Tenant';
+        const tEmail = t.ownerEmail || 'owner@bos.id';
+        const tSubdomain = t.subdomain || 'tenant';
         const seedUsers: User[] = [
           {
             id: `usr-owner-${t.id}`,
-            username: t.ownerEmail.split('@')[0] || `owner_${t.subdomain}`,
-            email: t.ownerEmail,
-            name: t.ownerName,
+            username: tEmail.split('@')[0] || `owner_${tSubdomain}`,
+            email: tEmail,
+            name: t.ownerName || tName,
             role: 'owner',
             brandId: 'brand-1',
             branchId: 'all',
-            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${t.ownerName}`,
+            avatar: `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(t.ownerName || tName)}`,
             isClockedIn: true,
             status: t.status === 'suspended' ? 'inactive' : 'active',
             phone: t.phone
           },
           {
             id: `usr-mgr-${t.id}`,
-            username: `manager_${t.subdomain}`,
-            email: `manager@${t.subdomain}.bos.id`,
-            name: `Manager Operations (${t.name.split(' ')[0]})`,
+            username: `manager_${tSubdomain}`,
+            email: `manager@${tSubdomain}.bos.id`,
+            name: `Manager Operations (${tName.split(' ')[0]})`,
             role: 'manager',
             brandId: 'brand-1',
             branchId: 'branch-1',
@@ -205,9 +221,9 @@ export default function TenantUserManagementCenter() {
           },
           {
             id: `usr-cashier-${t.id}`,
-            username: `kasir_${t.subdomain}`,
-            email: `kasir@${t.subdomain}.bos.id`,
-            name: `Kasir Utama ${t.name.substring(0, 10)}`,
+            username: `kasir_${tSubdomain}`,
+            email: `kasir@${tSubdomain}.bos.id`,
+            name: `Kasir Utama ${tName.substring(0, 10)}`,
             role: 'cashier',
             brandId: 'brand-1',
             branchId: 'branch-1',
@@ -238,9 +254,12 @@ export default function TenantUserManagementCenter() {
   // FILTERING, SORTING & PAGINATION CALCULATIONS
   // ---------------------------------------------------------------------------
   const filteredAndSortedTenants = useMemo(() => {
-    const searchLower = searchTerm.toLowerCase().trim();
+    const searchLower = safeLower(searchTerm);
+    const safeTenants = Array.isArray(tenants) ? tenants : [];
 
-    const filtered = tenants.filter(t => {
+    const filtered = safeTenants.filter(t => {
+      if (!t) return false;
+
       // 1. Status Filter
       if (tenantStatusFilter !== 'all' && t.status !== tenantStatusFilter) {
         return false;
@@ -269,17 +288,19 @@ export default function TenantUserManagementCenter() {
 
       // 5. Search Filter
       if (searchLower) {
-        const matchName = t.name.toLowerCase().includes(searchLower);
-        const matchOwnerName = t.ownerName.toLowerCase().includes(searchLower);
-        const matchOwnerEmail = t.ownerEmail.toLowerCase().includes(searchLower);
-        const matchSubdomain = t.subdomain.toLowerCase().includes(searchLower);
-        const matchDomain = (t.customDomain || '').toLowerCase().includes(searchLower);
+        const matchName = safeLower(t.name).includes(searchLower);
+        const matchOwnerName = safeLower(t.ownerName).includes(searchLower);
+        const matchOwnerEmail = safeLower(t.ownerEmail).includes(searchLower);
+        const matchSubdomain = safeLower(t.subdomain).includes(searchLower);
+        const matchDomain = safeLower(t.customDomain).includes(searchLower);
 
-        const matchUser = tenantUsers.some(u => 
-          u.name.toLowerCase().includes(searchLower) ||
-          u.email.toLowerCase().includes(searchLower) ||
-          u.username.toLowerCase().includes(searchLower) ||
-          getUserLocationName(u).toLowerCase().includes(searchLower)
+        const matchUser = tenantUsers.some(u =>
+          u && (
+            safeLower(u.name).includes(searchLower) ||
+            safeLower(u.email).includes(searchLower) ||
+            safeLower(u.username).includes(searchLower) ||
+            safeLower(getUserLocationName(u)).includes(searchLower)
+          )
         );
 
         if (!matchName && !matchOwnerName && !matchOwnerEmail && !matchSubdomain && !matchDomain && !matchUser) {
@@ -292,19 +313,19 @@ export default function TenantUserManagementCenter() {
 
     // Sort Logic
     return filtered.sort((a, b) => {
-      if (sortBy === 'name-asc') return a.name.localeCompare(b.name);
-      if (sortBy === 'name-desc') return b.name.localeCompare(a.name);
+      if (sortBy === 'name-asc') return safeLower(a.name).localeCompare(safeLower(b.name));
+      if (sortBy === 'name-desc') return safeLower(b.name).localeCompare(safeLower(a.name));
       if (sortBy === 'users-desc') {
         const countA = (tenantUserMap.map[a.id] || []).length;
         const countB = (tenantUserMap.map[b.id] || []).length;
         return countB - countA;
       }
-      if (sortBy === 'branches-desc') return b.branchCount - a.branchCount;
+      if (sortBy === 'branches-desc') return (b.branchCount || 0) - (a.branchCount || 0);
       // Default: 'newest'
       return new Date(b.createdAt || '').getTime() - new Date(a.createdAt || '').getTime();
     });
   }, [
-    tenants, tenantUserMap, searchTerm, tenantStatusFilter, planFilter, 
+    tenants, tenantUserMap, searchTerm, tenantStatusFilter, planFilter,
     billingStatusFilter, userCountFilter, sortBy
   ]);
 
@@ -337,12 +358,15 @@ export default function TenantUserManagementCenter() {
   };
 
   // KPI Calculations
-  const totalTenantsCount = tenants.length;
-  const activeTenantsCount = tenants.filter(t => t.status === 'active').length;
-  const trialTenantsCount = tenants.filter(t => t.status === 'trial').length;
-  const suspendedTenantsCount = tenants.filter(t => t.status === 'suspended').length;
-  const totalPlatformUsersCount = users.length + Object.values(tenantUserMap.map).flat().length - users.length;
-  const totalOnlineUsersCount = users.filter(u => u.isClockedIn).length;
+  const safeTenantsList = Array.isArray(tenants) ? tenants : [];
+  const safeUsersList = Array.isArray(users) ? users : [];
+
+  const totalTenantsCount = safeTenantsList.length;
+  const activeTenantsCount = safeTenantsList.filter(t => t && t.status === 'active').length;
+  const trialTenantsCount = safeTenantsList.filter(t => t && t.status === 'trial').length;
+  const suspendedTenantsCount = safeTenantsList.filter(t => t && t.status === 'suspended').length;
+  const totalPlatformUsersCount = safeUsersList.length + Object.values(tenantUserMap.map).flat().length - safeUsersList.length;
+  const totalOnlineUsersCount = safeUsersList.filter(u => u && u.isClockedIn).length;
 
   // ---------------------------------------------------------------------------
   // HANDLERS

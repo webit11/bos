@@ -1055,6 +1055,7 @@ export const INITIAL_SUPER_ADMIN_ACCOUNTS: SuperAdminAccount[] = [
     id: 'sa-1',
     name: 'Super Admin Platform',
     email: 'admin@bosplatform.com',
+    password: 'superadmin',
     phone: '0812-9988-7766',
     roleTitle: 'Primary Platform Administrator',
     permissions: [
@@ -1075,6 +1076,7 @@ export const INITIAL_SUPER_ADMIN_ACCOUNTS: SuperAdminAccount[] = [
     id: 'sa-2',
     name: 'Budi Support Lead',
     email: 'budi.support@bosplatform.com',
+    password: 'budisu2026',
     phone: '0813-1122-3344',
     roleTitle: 'Customer Success & Support Specialist',
     permissions: ['customer_support', 'subscription_management'],
@@ -1087,6 +1089,7 @@ export const INITIAL_SUPER_ADMIN_ACCOUNTS: SuperAdminAccount[] = [
     id: 'sa-3',
     name: 'Siti Finance Officer',
     email: 'siti.billing@bosplatform.com',
+    password: 'siti2026',
     phone: '0815-5566-7788',
     roleTitle: 'Billing & Financial Analyst',
     permissions: ['billing_management', 'platform_analytics'],

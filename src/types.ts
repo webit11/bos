@@ -894,7 +894,9 @@ export interface SuperAdminAccount {
   id: string;
   name: string;
   email: string;
+  username?: string;
   phone?: string;
+  password: string;        // wajib — dipakai untuk login
   roleTitle: string;
   permissions: SuperAdminPermission[];
   status: 'active' | 'suspended';
