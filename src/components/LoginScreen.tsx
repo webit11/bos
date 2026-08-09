@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { useStateContext } from '../context/StateContext';
-import { Coffee, Lock, User, Sparkles, QrCode } from 'lucide-react';
+import { Coffee, Lock, User, QrCode } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface LoginScreenProps {
@@ -43,23 +43,6 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
         setError(res.error || 'Login gagal');
       }
     }, 600);
-  };
-
-  const handleQuickLogin = (roleUser: string) => {
-    setUsername(roleUser);
-    setPassword(roleUser); // preset password matches username in our database
-    setIsLoading(true);
-    setError('');
-    
-    setTimeout(() => {
-      const res = login(roleUser, roleUser);
-      setIsLoading(false);
-      if (res.success) {
-        onLoginSuccess(!!res.requireAttendance);
-      } else {
-        setError(res.error || 'Login gagal');
-      }
-    }, 400);
   };
 
   return (
@@ -137,81 +120,6 @@ export default function LoginScreen({ onLoginSuccess }: LoginScreenProps) {
             )}
           </button>
         </form>
-
-        {/* Divider */}
-        <div className="relative my-8">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-gray-100"></div>
-          </div>
-          <div className="relative flex justify-center text-xs">
-            <span className="px-3 bg-white text-gray-400 font-semibold uppercase tracking-wider">Login Instan Demo (Evaluator)</span>
-          </div>
-        </div>
-
-        {/* Instant Role Access Buttons */}
-        <div className="space-y-3">
-          <button 
-            onClick={() => handleQuickLogin('superadmin')}
-            className="w-full p-3 bg-gradient-to-r from-purple-900 via-indigo-950 to-neutral-900 text-white hover:opacity-95 rounded-xl text-left border border-purple-800/50 shadow-sm transition group"
-            disabled={isLoading}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5 text-purple-300" />
-                Super Admin Console
-              </span>
-              <span className="text-[10px] bg-purple-500/30 text-purple-200 px-2 py-0.5 rounded font-bold uppercase tracking-wider">Platform Owner</span>
-            </div>
-            <span className="text-[11px] text-purple-200/80 font-medium">Multi-Tenant Management, Tenants, Billing, Security & Audit Logs</span>
-          </button>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button 
-              onClick={() => handleQuickLogin('owner')}
-              className="p-3 bg-neutral-50 hover:bg-neutral-100 rounded-xl text-left border border-gray-100/60 transition group"
-              disabled={isLoading}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-black">Wibawa Nugraha</span>
-                <Sparkles className="w-3.5 h-3.5 text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-              </div>
-              <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">Role: Owner</span>
-            </button>
-
-            <button 
-              onClick={() => handleQuickLogin('manager')}
-              className="p-3 bg-neutral-50 hover:bg-neutral-100 rounded-xl text-left border border-gray-100/60 transition group"
-              disabled={isLoading}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-black">Budi Santoso</span>
-              </div>
-              <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">Role: Manager</span>
-            </button>
-
-            <button 
-              onClick={() => handleQuickLogin('gudang')}
-              className="p-3 bg-neutral-50 hover:bg-neutral-100 rounded-xl text-left border border-gray-100/60 transition group"
-              disabled={isLoading}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-black">Agus Wijaya</span>
-              </div>
-              <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">Role: Warehouse</span>
-            </button>
-
-            <button 
-              onClick={() => handleQuickLogin('kasir')}
-              className="p-3 bg-neutral-50 hover:bg-neutral-100 rounded-xl text-left border border-gray-100/60 transition group"
-              disabled={isLoading}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-black">Siti Rahma</span>
-              </div>
-              <span className="text-[10px] text-gray-400 font-medium uppercase tracking-wider">Role: Cashier</span>
-            </button>
-          </div>
-        </div>
 
         {/* Customer Demo Section */}
         <div className="relative my-6">
