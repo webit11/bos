@@ -173,7 +173,7 @@ export default function TenantUserManagementCenter() {
       }
 
       if (!matchedTenantId && u.brandId === 'brand-1') {
-        matchedTenantId = safeTenants.find(t => t.id === 'comp-1')?.id || safeTenants[0]?.id;
+        matchedTenantId = safeTenants.find(t => t && t.id === 'comp-1')?.id || safeTenants[0]?.id;
       }
 
       if (!matchedTenantId) {

@@ -627,7 +627,25 @@ export const StateProvider = ({ children }: { children: ReactNode }) => {
 
   const [superAdminAccounts, setSuperAdminAccounts] = useState<SuperAdminAccount[]>(() => {
     const saved = localStorage.getItem('bos_super_admin_accounts');
-    return saved ? JSON.parse(saved) : INITIAL_SUPER_ADMIN_ACCOUNTS;
+
+    // Migration: accounts stored before the password feature lack `password`.
+    // Merge stored data with seed defaults so every account can log in.
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved) as SuperAdminAccount[];
+        return (Array.isArray(parsed) ? parsed : []).map(acc => {
+          const seedMatch = INITIAL_SUPER_ADMIN_ACCOUNTS.find(s => s.email.toLowerCase() === (acc.email || '').toLowerCase());
+          return {
+            ...seedMatch,
+            ...acc,
+            password: acc.password || seedMatch?.password || ''
+          };
+        });
+      } catch {
+        return INITIAL_SUPER_ADMIN_ACCOUNTS;
+      }
+    }
+    return INITIAL_SUPER_ADMIN_ACCOUNTS;
   });
 
   useEffect(() => { localStorage.setItem('bos_tenants', JSON.stringify(tenants)); }, [tenants]);
